@@ -7,7 +7,7 @@
    qu'au moment où l'on en a besoin, avec import() dynamique.
    ===================================================================== */
 import * as accountSettings from './components/accountSettings.js';
-import { closeOverlay, pageSkeleton, revealOnScroll, toast } from './components/ui.js';
+import { closeOverlay, pageSkeleton, toast } from './components/ui.js';
 import * as coreActions from './core/actions.js';
 import { registerHandlers, startEventListeners } from './core/events.js';
 import { navigate, setRenderer } from './core/render.js';
@@ -20,6 +20,8 @@ import * as info from './pages/public/info.js';
 import { getToken, setToken } from './services/api.js';
 import { clearData, homeOf, loadData, S } from './state.js';
 import { esc } from './utils/format.js';
+import { animatePage, loadMotion } from './utils/motion.js';
+import { mountMedicalBackground, setBackgroundSpace } from './components/medicalBackground.js';
 
 // Pages publiques : adresse -> fonction qui renvoie le HTML de la page
 const PUBLIC_ROUTES = {
@@ -87,6 +89,8 @@ export async function route({ keepScroll = false, initial = false } = {}) {
   }
   if (ticket !== renderCount) return; // une navigation plus récente a eu lieu entre-temps
 
+  // Fond animé (vagues) : visible dans les espaces patient et médecin seulement
+  setBackgroundSpace(isPrivate ? (seg[0] === 'p' ? 'patient' : 'doctor') : null);
   app.innerHTML = html;
   const title = app.querySelector('h1')?.textContent.trim();
   document.title = (title ? title + ' · ' : '') + 'MediLink Tunisie';
@@ -101,7 +105,7 @@ export async function route({ keepScroll = false, initial = false } = {}) {
     // Accessibilité : après un changement de page, le focus va sur le contenu principal
     if (!initial && !target) document.getElementById('contenu')?.focus({ preventScroll: true });
   }
-  revealOnScroll();
+  animatePage(app); // apparitions au défilement et compteurs (si la bibliothèque est chargée)
   space?.afterRender(page, query);
 }
 
@@ -139,6 +143,9 @@ export async function startApp() {
   [coreActions, home, contact, login, register, forgot, accountSettings].forEach(registerHandlers);
   setRenderer(route);
   startEventListeners();
+  mountMedicalBackground(); // créé une seule fois : l'animation continue d'une page à l'autre
+  // La bibliothèque d'animations se télécharge en parallèle, sans retarder l'affichage
+  loadMotion().then(() => animatePage(document.getElementById('app')));
   window.addEventListener('hashchange', onAddressChange);
 
   try {

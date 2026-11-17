@@ -3,14 +3,17 @@
    ===================================================================== */
 import { ic } from '../../components/icons.js';
 import { footer, pubHeader } from '../../components/layout.js';
+import { photo } from '../../components/media.js';
 import { avatar } from '../../components/ui.js';
 
 export function about() {
   return (
     pubHeader('À propos') +
     `<main class="section alt" id="contenu" tabindex="-1"><div class="container" style="max-width:920px">
-    <div class="sec-head"><div class="kicker">À propos</div><h1 class="h2">Pourquoi MediLink ?</h1><p>En Tunisie, de nombreux patients conservent leurs analyses et radios sur papier et doivent réexpliquer leur historique à chaque médecin. De leur côté, les médecins jonglent entre dossiers dispersés et rendez-vous pris par téléphone.</p></div>
-    <div class="grid g-3">
+    <figure class="about-banner" data-animate>${photo('about', { sizes: '(max-width: 960px) 100vw, 920px' })}
+      <figcaption><div class="kicker">À propos</div><h1 class="h2">Pourquoi MediLink ?</h1></figcaption></figure>
+    <p class="about-lead" data-animate>En Tunisie, de nombreux patients conservent leurs analyses et radios sur papier et doivent réexpliquer leur historique à chaque médecin. De leur côté, les médecins jonglent entre dossiers dispersés et rendez-vous pris par téléphone.</p>
+    <div class="grid g-3" data-animate="group">
       <div class="card card-pad"><span class="ic-box t-brand">${ic('folder')}</span><h2 class="card-title mt-12">Centraliser</h2><p class="muted mt-4">Tous les documents médicaux du patient au même endroit.</p></div>
       <div class="card card-pad"><span class="ic-box t-mint">${ic('shield')}</span><h2 class="card-title mt-12">Protéger</h2><p class="muted mt-4">Un accès contrôlé, un partage décidé par le patient.</p></div>
       <div class="card card-pad"><span class="ic-box t-amber">${ic('clock')}</span><h2 class="card-title mt-12">Faire gagner du temps</h2><p class="muted mt-4">Une patientèle organisée et des dossiers à jour.</p></div>

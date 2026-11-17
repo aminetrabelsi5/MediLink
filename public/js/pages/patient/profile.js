@@ -68,7 +68,7 @@ function historyTab() {
   const timeline = items
     .map((x) => {
       const y = x.date.slice(0, 4);
-      const yearTitle = y !== year ? `<h3 class="tl-year">${y}</h3>` : '';
+      const yearTitle = y !== year ? `<h2 class="tl-year">${y}</h2>` : '';
       year = y;
       const [label, badge, cls] = KINDS[x.kind];
       return (

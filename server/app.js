@@ -6,6 +6,7 @@
 import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { apiNotFound, errorHandler } from './middleware/errors.js';
 import appointmentRoutes from './routes/appointmentRoutes.js';
@@ -60,6 +61,10 @@ export function createApp() {
   /* ---------- Fichiers du site (HTML, CSS, JS) ---------- */
   // En production, le navigateur garde les fichiers en cache 7 jours
   app.use(express.static(config.publicDir, { maxAge: config.isProduction ? '7d' : 0 }));
+  // Bibliothèque d'animations "motion" (installée avec npm) servie depuis notre propre serveur :
+  // la politique de sécurité (CSP) n'autorise que les scripts du site lui-même.
+  const motionFile = fileURLToPath(new URL('../node_modules/motion/dist/motion.js', import.meta.url));
+  app.get('/vendor/motion.js', (_req, res) => res.sendFile(motionFile, { maxAge: '30d' }));
 
   app.use(errorHandler);
   return app;

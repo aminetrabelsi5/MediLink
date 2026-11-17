@@ -32,7 +32,7 @@ export const EDITABLE_FIELDS = {
   medecin: ['prenom', 'nom', 'email', 'tel', 'spec', 'ordre', 'adresse', 'ville']
 };
 
-const COLORS = ['#0E6B74', '#3B82C4', '#5B44A8', '#C2412D', '#875500', '#0D7259', '#13808A', '#1E5E98', '#6B5B95', '#B23A27'];
+const COLORS = ['#0E6B74', '#2F6EAD', '#5B44A8', '#C2412D', '#875500', '#0D7259', '#13808A', '#1E5E98', '#6B5B95', '#B23A27'];
 const DEFAULT_HOURS = [
   ['Lun – Ven', '08:30 – 12:00 · 14:00 – 17:30'],
   ['Samedi', '08:30 – 12:00'],

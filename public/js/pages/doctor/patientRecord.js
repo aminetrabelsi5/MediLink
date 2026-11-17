@@ -20,13 +20,13 @@ const byDateDesc = (a, b) => b.date.localeCompare(a.date);
 function summaryTab(p, notes, docs) {
   const last = notes[0];
   return `<div class="grid g-2">
-    <div class="card card-pad"><h3 class="card-title">Informations médicales</h3><dl class="kv mt-12" style="margin-bottom:0"><dt>Groupe sanguin</dt><dd>${esc(p.groupe) || '—'}</dd><dt>Allergies</dt><dd class="${hasAllergy(p) ? 'text-danger' : ''}">${listOrDash(p.allergies)}</dd><dt>Antécédents</dt><dd>${listOrDash(p.antecedents)}</dd><dt>Traitements</dt><dd>${listOrDash(p.traitements)}</dd></dl></div>
-    <div class="card card-pad"><h3 class="card-title">Dernière consultation</h3>${
+    <div class="card card-pad"><h2 class="card-title">Informations médicales</h2><dl class="kv mt-12" style="margin-bottom:0"><dt>Groupe sanguin</dt><dd>${esc(p.groupe) || '—'}</dd><dt>Allergies</dt><dd class="${hasAllergy(p) ? 'text-danger' : ''}">${listOrDash(p.allergies)}</dd><dt>Antécédents</dt><dd>${listOrDash(p.antecedents)}</dd><dt>Traitements</dt><dd>${listOrDash(p.traitements)}</dd></dl></div>
+    <div class="card card-pad"><h2 class="card-title">Dernière consultation</h2>${
       last
         ? `<p class="small muted mt-4">${fmt(last.date)}</p><p class="mt-12 small"><b>Motif :</b> ${esc(last.motif)}</p><p class="mt-8 small"><b>Diagnostic :</b> ${esc(last.diagnostic)}</p><p class="mt-8 small"><b>Conduite à tenir :</b> ${esc(last.conduite)}</p><button class="btn btn-ghost btn-sm mt-12 inline-btn" data-act="pattab" data-v="consultations">Voir toutes les notes ${ic('arrowR', 'flip')}</button>`
         : `<p class="muted small mt-12">Aucune note pour l'instant.</p><button class="btn btn-soft btn-sm mt-12" data-act="newnote" data-id="${p.id}">${ic('plus')} Rédiger une note</button>`
     }</div>
-    <div class="card" style="grid-column:1/-1"><div class="card-head"><h3>Derniers documents partagés</h3><button class="btn btn-ghost btn-sm" data-act="pattab" data-v="documents">${t('Voir tout')}</button></div>
+    <div class="card" style="grid-column:1/-1"><div class="card-head"><h2>Derniers documents partagés</h2><button class="btn btn-ghost btn-sm" data-act="pattab" data-v="documents">${t('Voir tout')}</button></div>
       ${
         docs
           .slice(0, 3)
@@ -44,7 +44,7 @@ function documentsTab(p, docs) {
 }
 
 function notesTab(p, notes) {
-  return `<div class="row between"><h3>Notes de consultation</h3><button class="btn btn-primary btn-sm" data-act="newnote" data-id="${p.id}">${ic('plus')} Nouvelle note</button></div>
+  return `<div class="row between"><h2 class="small-title">Notes de consultation</h2><button class="btn btn-primary btn-sm" data-act="newnote" data-id="${p.id}">${ic('plus')} Nouvelle note</button></div>
     <div class="stack gap-12 mt-16">${
       notes
         .map(
@@ -59,7 +59,7 @@ function notesTab(p, notes) {
 }
 
 function prescriptionsTab(p, prescriptions) {
-  return `<div class="row between"><h3>Ordonnances</h3><button class="btn btn-primary btn-sm" data-act="newrx" data-id="${p.id}">${ic('plus')} Rédiger une ordonnance</button></div>
+  return `<div class="row between"><h2 class="small-title">Ordonnances</h2><button class="btn btn-primary btn-sm" data-act="newrx" data-id="${p.id}">${ic('plus')} Rédiger une ordonnance</button></div>
     <div class="stack gap-12 mt-16">${
       prescriptions
         .map(

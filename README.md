@@ -79,7 +79,7 @@ pour que l'agenda reste à jour.
 | Sécurité | mots de passe hachés (scrypt + sel), jetons de session qui expirent, contrôle des droits côté serveur, CORS, en-têtes de sécurité (CSP…) | Chaque utilisateur ne voit que ses données. |
 | Qualité | ESLint, Prettier, tests automatiques avec `node:test` | Code homogène et vérifié. |
 
-Dépendances : `express`, `cors`, `compression` (et en développement : `eslint`, `prettier`).
+Dépendances : `express`, `cors`, `compression`, `motion` (animations) — et en développement : `eslint`, `prettier`.
 
 ---
 
@@ -184,7 +184,7 @@ toutes ses données.
 ```
 public/
 ├── index.html            # page unique : squelette de chargement, lien d'évitement, <script type="module">
-├── assets/favicon.svg
+├── assets/              # favicon + images/ (photos WebP en 2 tailles)
 ├── css/style.css         # charte graphique (variables), composants, responsive, animations
 └── js/
     ├── main.js           # point d'entrée
@@ -192,13 +192,14 @@ public/
     ├── state.js          # données de l'application (objet S) + loadData()
     ├── services/api.js   # TOUTES les requêtes vers l'API (un seul endroit)
     ├── core/             # gestion centralisée des événements, actions communes
-    ├── components/       # éléments réutilisables : en-têtes, menu, fenêtres, avatars, panneau document…
+    ├── components/       # éléments réutilisables : en-têtes, menu, fenêtres, avatars, panneau document,
+    │                     #   photos (media.js), graphiques (charts.js)…
     ├── pages/
     │   ├── public/       # accueil, à propos, contact, légal, charte, 404
     │   ├── auth/         # connexion, inscription, mot de passe oublié
     │   ├── patient/      # tableau de bord, coffre-fort, RDV, prise de RDV, profil, partages, rappels
     │   └── doctor/       # tableau de bord, patients, dossier patient, agenda, profil
-    └── utils/            # dates, validation, traductions, constantes
+    └── utils/            # dates, validation, traductions, constantes, animations (motion.js)
 ```
 
 **Principe d'une page** : chaque fichier de `pages/` exporte une fonction `render()` qui renvoie le HTML,
@@ -242,7 +243,53 @@ cache des fichiers en production.
 
 ---
 
-## 7. Tests réalisés et résultats
+## 7. Design « santé numérique »
+
+**Identité visuelle** : bleu médical `#1062B8` (actions), turquoise `#13A39A` (accent), bleu nuit `#0A2540`
+(sections sombres), fonds bleu très clair et dégradés bleu → turquoise. Titres en *Plus Jakarta Sans*, texte en *Inter*.
+Toutes les couleurs sont des variables CSS (`:root` dans `style.css`) : changer une variable change tout le site.
+Les couleurs des graphiques ont été validées (contraste, lisibilité pour les daltoniens).
+
+**Décors liés au thème** (aucun décor « gratuit ») : croix médicales en filigrane, tracé d'**électrocardiogramme**
+avec une impulsion qui le parcourt (accueil, bandeaux, connexion), halos bleu/turquoise qui dérivent lentement,
+grille de points et halo sur la section sécurité, anneau dégradé autour de la photo d'accueil.
+
+**Photos** : 7 photos médicales réelles (médecins examinant un dossier numérique, consultation, poste de travail du médecin,
+confiance/soin), choisies pour illustrer les vraies fonctions de MediLink. Optimisées en **WebP**, chacune en 2 tailles
+(`srcset` : un téléphone télécharge la petite), avec largeur/hauteur fixées (aucun saut de mise en page) et chargement
+différé sous la ligne de flottaison. Photos : [Unsplash](https://unsplash.com) (licence Unsplash, usage libre).
+
+**Animations** :
+- CSS : entrée du haut de page en cascade, cartes « aperçu » qui flottent, reflet sur les boutons, survol des cartes,
+  ouverture des fenêtres, barres des graphiques qui se remplissent, point « en attente » qui pulse ;
+- bibliothèque **[motion](https://motion.dev)** (`utils/motion.js`) : apparition des sections au défilement (en cascade)
+  et **compteurs animés** des tableaux de bord. Elle est servie par notre serveur (`/vendor/motion.js`) et chargée
+  **après** l'affichage : elle ne ralentit jamais le démarrage, et sans elle le contenu reste visible ;
+- tout s'arrête si l'utilisateur a activé « réduire les animations » dans son système.
+
+**Fond animé des espaces patient et médecin** (`components/medicalBackground.js`, composant *AnimatedMedicalBackground*) :
+5 couches de vagues bleu/turquoise dessinées en SVG qui défilent à des vitesses et dans des sens différents tout en
+montant et descendant doucement, halos lumineux, reflet qui traverse l'écran, croix médicales et particules qui flottent.
+- Même composant pour les deux espaces ; seules les couleurs changent (CSS) : **patient** plus clair et apaisant,
+  **médecin** bleu plus profond.
+- Vagues sans couture : chaque vague est dessinée sur 2 périodes et décalée d'exactement une période en boucle.
+- Créé **une seule fois** en dehors de la page : quand on navigue ou qu'une action redessine la page, l'animation continue sans repartir de zéro.
+- Léger : seules les propriétés `transform` et `opacity` sont animées (prises en charge par la carte graphique).
+  Mesure dans Chrome : ≈ 0,2 % de temps processeur sur le fil principal, tableau de bord affiché. Moins d'éléments sur mobile.
+- Immobile si « réduire les animations » est activé ; masqué à l'impression ; ignoré par les lecteurs d'écran.
+
+**Visualisation de données** : patient — documents du coffre-fort par catégorie (clic = coffre-fort filtré) ;
+médecin — rendez-vous de la semaine par jour (aujourd'hui mis en évidence). Info-bulle au survol et au clavier,
+tableau caché pour les lecteurs d'écran.
+
+**Pourquoi pas Framer Motion, Lucide React, AOS, GSAP ou Swiper ?** Le site n'utilise pas React : Framer Motion et
+Lucide React ne s'appliquent pas. `motion` est la version de Framer Motion pour JavaScript classique. Les icônes SVG
+existantes forment déjà un jeu cohérent ; AOS ferait double emploi avec `motion` ; aucun effet ne nécessite GSAP ;
+aucun contenu réel ne justifie un carrousel.
+
+---
+
+## 8. Tests réalisés et résultats
 
 | Test | Résultat |
 |---|---|
@@ -250,8 +297,9 @@ cache des fichiers en production.
 | Scénario complet dans Chrome (**62 vérifications**) : toutes les pages, formulaires (vides puis remplis), import d'une vraie image, aperçu, modification, partage, prise de RDV, rappels, puis côté médecin confirmation, notes (créer/modifier/supprimer), ordonnance, horaires, agenda ; retour patient ; retrait d'accès ; suppression de document et de compte ; clavier (Échap, Tab) ; chargement à la demande | ✅ 62 / 62, aucune erreur JavaScript |
 | Aperçu d'un PDF (avec la politique de sécurité CSP active) | ✅ |
 | Affichage sans défilement horizontal en 375 px (mobile) et 820 px (tablette) sur 5 pages, et en 1366 px | ✅ |
-| Audit d'accessibilité automatique (noms des boutons, labels, alt, ids, ordre des titres, contrastes) sur 20 pages | ✅ |
-| Performance de l'accueil sans cache : premier affichage ≈ 0,4–0,5 s, décalage de mise en page (CLS) = 0, 114 Ko transférés | ✅ |
+| Audit d'accessibilité automatique (noms des boutons, labels, alt, ids, ordre des titres, contrastes y compris sur les dégradés) sur 20 pages | ✅ |
+| Performance de l'accueil sans cache (avec photos) : premier affichage ≈ 0,6 s, plus grand élément ≈ 0,7 s, décalage de mise en page (CLS) = 0, 373 Ko transférés | ✅ |
+| Animations : la bibliothèque se charge après l'affichage, les compteurs atteignent la vraie valeur ; avec « réduire les animations », rien n'est animé et la bibliothèque n'est pas téléchargée ; aucun contenu ne reste invisible | ✅ |
 | `npm run lint` (ESLint) et `npm run format:check` (Prettier) | ✅ aucune erreur |
 
 **Lighthouse** : ouvrir le site dans Chrome → `F12` → onglet **Lighthouse** → « Analyze page load ».
@@ -259,9 +307,10 @@ cache des fichiers en production.
 
 ---
 
-## 8. Limites (choix assumés pour un projet universitaire)
+## 9. Limites (choix assumés pour un projet universitaire)
 
 - Pas d'envoi d'e-mails : « Mot de passe oublié » transmet une demande à l'équipe au lieu d'envoyer un lien.
 - Le site fonctionne en HTTP sur `localhost` ; en ligne, il faudrait l'héberger en HTTPS.
 - SQLite convient très bien à ce projet ; pour beaucoup d'utilisateurs simultanés, on passerait à PostgreSQL (le code SQL des modèles changerait peu).
 - La traduction arabe couvre surtout l'accueil et la navigation.
+- Les médecins n'ont pas de photo de profil (la fonction n'existe pas) : leurs cartes affichent leurs initiales, sans photo inventée.
