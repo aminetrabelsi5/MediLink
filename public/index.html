@@ -8,13 +8,25 @@
       name="description"
       content="MediLink centralise vos analyses, radios, ordonnances et rendez-vous, et vous laisse décider quels médecins peuvent y accéder."
     />
-    <meta name="theme-color" content="#0E6B74" />
+    <meta name="theme-color" content="#1062B8" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <!-- Polices : connexion anticipée aux serveurs de Google Fonts, affichage immédiat avec une police de secours (display=swap) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Noto+Sans+Arabic:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="css/style.css" />
+    <!-- Image principale de l'accueil téléchargée en priorité (affichage plus rapide) -->
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="assets/images/hero-doctors-records-720.webp"
+      imagesrcset="assets/images/hero-doctors-records-720.webp 720w, assets/images/hero-doctors-records-1280.webp 1280w"
+      imagesizes="(max-width: 900px) 92vw, 520px"
+    />
     <!-- Préchargement du code de démarrage -->
     <link rel="modulepreload" href="js/router.js" />
   </head>

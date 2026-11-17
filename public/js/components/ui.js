@@ -105,22 +105,3 @@ export function confirmModal({ title, message, confirmLabel, action, id }) {
     })
   );
 }
-
-/* ---------- Apparition douce des sections au défilement (page d'accueil) ---------- */
-// IntersectionObserver prévient quand un élément devient visible à l'écran
-export function revealOnScroll() {
-  const items = document.querySelectorAll('.reveal:not(.visible)');
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!('IntersectionObserver' in window) || reduceMotion) return items.forEach((el) => el.classList.add('visible'));
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('visible');
-        observer.unobserve(entry.target);
-      });
-    },
-    { rootMargin: '0px 0px -40px 0px' }
-  );
-  items.forEach((el) => observer.observe(el));
-}

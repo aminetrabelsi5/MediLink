@@ -7,27 +7,27 @@ import { langSwitch } from '../../components/layout.js';
 
 export function render() {
   const sw = [
-    ['Teal MediLink', '#0E6B74', '#fff', 'Primaire — actions, liens, navigation active'],
-    ['Bleu nuit', '#0B3B47', '#fff', 'Titres, fonds sombres'],
-    ['Menthe santé', '#2BBF9F', '#0B3B47', 'Accent — succès, éléments graphiques'],
-    ['Corail alerte', '#E8634F', '#0B3B47', 'Alertes, allergies, erreurs'],
-    ['Ambre', '#F2A93B', '#0B3B47', 'En attente, rappels'],
-    ['Bleu info', '#3B82C4', '#fff', 'Informations, analyses']
+    ['Bleu médical', '#1062B8', '#fff', 'Primaire — actions, liens, navigation active'],
+    ['Bleu nuit', '#0A2540', '#fff', 'Titres, sections sombres'],
+    ['Turquoise santé', '#13A39A', '#0A2540', 'Accent — succès, éléments graphiques'],
+    ['Corail alerte', '#E8634F', '#0A2540', 'Alertes, allergies, erreurs'],
+    ['Ambre', '#F2A93B', '#0A2540', 'En attente, rappels'],
+    ['Dégradé MediLink', 'linear-gradient(135deg,#0B4A85,#1062B8 45%,#0E7C7B)', '#fff', "Bandeaux, appels à l'action"]
   ];
   const neu = [
-    ['Encre', '#14262D'],
-    ['Texte secondaire', '#5A6B73'],
-    ['Bordure', '#DDE7EA'],
-    ['Fond', '#F5F8F9'],
-    ['Teal 50', '#F1F8F9'],
+    ['Encre', '#0F2338'],
+    ['Texte secondaire', '#56677A'],
+    ['Bordure', '#DDE6F0'],
+    ['Fond', '#F3F7FC'],
+    ['Bleu 50', '#F3F8FE'],
     ['Blanc', '#FFFFFF']
   ];
   return `<main id="contenu" tabindex="-1" style="background:var(--bg);min-height:100vh;display:block"><div class="container" style="padding-top:36px;padding-bottom:56px;max-width:1240px">
    <div class="row between wrap">${logo()}<div class="row">${langSwitch()}<a class="btn btn-secondary btn-sm" href="#/">Retour au site</a></div></div>
    <h1 class="mt-24" style="font-size:34px">Charte graphique & composants</h1><p class="muted mt-8">Référence visuelle utilisée sur toutes les pages du prototype.</p>
    <section id="ch-colors" class="mt-24"><h2 style="font-size:20px">Couleurs</h2>
-     <div class="grid mt-16" style="grid-template-columns:repeat(6,1fr);gap:14px">${sw.map(([n, h, tc, u]) => `<div class="sw-card"><div class="c" style="background:${h};color:${tc}"><span class="hex">${h}</span></div><div class="t"><b>${n}</b><span class="muted">${u}</span></div></div>`).join('')}</div>
-     <div class="grid mt-16" style="grid-template-columns:repeat(6,1fr);gap:14px">${neu.map(([n, h]) => `<div class="sw-card"><div class="c" style="background:${h};height:54px;color:${['#14262D', '#5A6B73'].includes(h) ? '#fff' : '#14262D'}">${h}</div><div class="t"><b>${n}</b></div></div>`).join('')}</div></section>
+     <div class="grid mt-16" style="grid-template-columns:repeat(6,1fr);gap:14px">${sw.map(([n, h, tc, u]) => `<div class="sw-card"><div class="c" style="background:${h};color:${tc}"><span class="hex">${h.startsWith('linear') ? '#1062B8 → #0E7C7B' : h}</span></div><div class="t"><b>${n}</b><span class="muted">${u}</span></div></div>`).join('')}</div>
+     <div class="grid mt-16" style="grid-template-columns:repeat(6,1fr);gap:14px">${neu.map(([n, h]) => `<div class="sw-card"><div class="c" style="background:${h};height:54px;color:${['#0F2338', '#56677A'].includes(h) ? '#fff' : '#14262D'}">${h}</div><div class="t"><b>${n}</b></div></div>`).join('')}</div></section>
    <section id="ch-comp" class="mt-24 grid g-2" style="margin-top:32px">
      <div class="card card-pad"><h2 style="font-size:18px">Boutons</h2>
        <div class="row wrap mt-16"><button class="btn btn-primary">${ic('calplus')} Prendre rendez-vous</button><button class="btn btn-secondary">Annuler</button><button class="btn btn-soft">Action douce</button></div>
@@ -46,7 +46,7 @@ export function render() {
      </div>
    </section>
    <section id="ch-type" class="card card-pad mt-24" style="margin-top:24px"><h2 style="font-size:18px">Typographie</h2>
-     <div class="grid g-2 mt-16"><div><div class="xs muted">TITRES — Inter Display, Bold, interlettrage −2 %</div><div style="font-family:var(--font-display);font-weight:700;font-size:40px;color:var(--brand-900);letter-spacing:-.03em;line-height:1.1">Votre dossier médical</div><div style="font-family:var(--font-display);font-weight:700;font-size:24px;color:var(--brand-900)">Titre de section — 24 px</div><div style="font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--brand-900)">Titre de carte — 16 px</div></div>
+     <div class="grid g-2 mt-16"><div><div class="xs muted">TITRES — Plus Jakarta Sans, Bold, interlettrage −2 %</div><div style="font-family:var(--font-display);font-weight:700;font-size:40px;color:var(--brand-900);letter-spacing:-.03em;line-height:1.1">Votre dossier médical</div><div style="font-family:var(--font-display);font-weight:700;font-size:24px;color:var(--brand-900)">Titre de section — 24 px</div><div style="font-family:var(--font-display);font-weight:600;font-size:16px;color:var(--brand-900)">Titre de carte — 16 px</div></div>
      <div><div class="xs muted">TEXTE — Inter Regular / Medium / SemiBold</div><p style="font-size:15px;margin-top:6px">Corps de texte 15 px, interligne 1,55 : MediLink centralise vos analyses, radios, ordonnances et rendez-vous.</p><p class="small muted mt-8">Texte secondaire 13 px — métadonnées, dates, sources.</p><p class="mt-12" lang="ar" dir="rtl" style="font-family:var(--font-ar);font-size:17px">ملفك الطبي، أخيرًا في مكان واحد — Noto Sans Arabic</p></div></div></section>
   </div></main>`;
 }

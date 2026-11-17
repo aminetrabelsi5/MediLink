@@ -8,6 +8,7 @@ import { fullName, homeOf, S } from '../state.js';
 import { cap, esc, fmtLong, TODAY } from '../utils/format.js';
 import { t } from '../utils/i18n.js';
 import { ic, LOGO, logo } from './icons.js';
+import { ecgLine, photo } from './media.js';
 import { avatar } from './ui.js';
 
 export const langSwitch = () =>
@@ -129,12 +130,14 @@ export function appShell(active, content) {
 export function authLayout(content, wide = false) {
   return `<div class="auth">
     <aside class="auth-side">
+      <div class="auth-photo" aria-hidden="true">${photo('auth', { sizes: '45vw', decorative: true })}</div>
+      ${ecgLine('auth-ecg')}
       ${logo('#/')}
       <div><h2>Votre suivi médical, simple et sécurisé.</h2>
         <ul><li>${ic('folder')}<div><b>Tous vos documents au même endroit</b><span>Analyses, radios, ordonnances, comptes rendus.</span></div></li>
             <li>${ic('shield')}<div><b>Vous décidez qui y accède</b><span>Partage avec votre accord, retrait à tout moment.</span></div></li>
             <li>${ic('calendar')}<div><b>Rendez-vous sans téléphone</b><span>Réservation et suivi en ligne.</span></div></li></ul></div>
-      <p class="small" style="color:#9CC3C8">© 2026 MediLink Tunisie · Projet universitaire</p>
+      <p class="small auth-foot">© 2026 MediLink Tunisie · Projet universitaire</p>
     </aside>
     <main class="auth-main" id="contenu" tabindex="-1">
       <div class="row" style="position:absolute;top:24px;inset-inline-end:28px">${langSwitch()}</div>
