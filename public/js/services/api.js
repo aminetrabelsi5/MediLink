@@ -58,6 +58,8 @@ export const api = {
     register: (data) => post('/auth/register', data),
     login: (email, password) => post('/auth/login', { email, password }),
     logout: () => post('/auth/logout'),
+    forgotPassword: (email) => post('/auth/forgot-password', { email }),
+    resetPassword: (token, password) => post('/auth/reset-password', { token, password }),
     me: () => get('/auth/me')
   },
   users: {

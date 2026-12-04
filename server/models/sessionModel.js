@@ -26,5 +26,8 @@ export const deleteSession = (token) => db.prepare('DELETE FROM sessions WHERE t
 // Déconnecte toutes les AUTRES sessions d'un utilisateur (après un changement de mot de passe)
 export const deleteOtherSessions = (userId, keepToken) => db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(userId, keepToken);
 
+// Déconnecte toutes les sessions d'un utilisateur (après une réinitialisation du mot de passe)
+export const deleteAllSessions = (userId) => db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+
 // Nettoyage au démarrage du serveur
 export const deleteExpiredSessions = () => db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString());

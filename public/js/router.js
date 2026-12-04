@@ -31,7 +31,8 @@ const PUBLIC_ROUTES = {
   '/legal': info.legal,
   '/connexion': login.render,
   '/inscription': register.render,
-  '/mot-de-passe': forgot.render
+  '/mot-de-passe': forgot.render,
+  '/reinitialiser': forgot.renderReset
 };
 
 // Espaces chargés à la demande : "p" = patient, "m" = médecin

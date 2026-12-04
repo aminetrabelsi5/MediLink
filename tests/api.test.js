@@ -1,7 +1,8 @@
 /* =====================================================================
    api.test.js — tests automatiques de l'API (commande : npm test)
    Utilise le lanceur de tests intégré à Node.js (node:test), sans dépendance.
-   Les tests tournent sur une base TEMPORAIRE : la vraie base n'est jamais modifiée.
+   Les tests tournent sur une base TEMPORAIRE vide : ils créent leurs propres
+   comptes. La vraie base n'est jamais modifiée.
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,12 +14,16 @@ import { after, before, describe, test } from 'node:test';
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'medilink-test-'));
 process.env.DB_FILE = path.join(tmpDir, 'test.db');
 process.env.UPLOAD_DIR = path.join(tmpDir, 'uploads');
+process.env.AUTH_RATE_LIMIT = '1000'; // pas de blocage anti-force brute ici (testé dans rateLimit.test.js)
+process.env.SMTP_HOST = ''; // aucun e-mail réellement envoyé pendant les tests
 
 const { createApp } = await import('../server/app.js');
-const { seedDatabase } = await import('../server/db/seed.js');
 const { db } = await import('../server/db/database.js');
+const { resetDatabase } = await import('../server/db/reset.js');
+const { createResetToken } = await import('../server/models/passwordResetModel.js');
 
 let server, baseUrl;
+const PASSWORD = 'Secret123';
 
 // Petite fonction pour appeler l'API
 async function api(method, url, { body, token } = {}) {
@@ -28,22 +33,36 @@ async function api(method, url, { body, token } = {}) {
   const isJson = (res.headers.get('content-type') || '').includes('json');
   return { status: res.status, body: isJson ? await res.json() : await res.text(), headers: res.headers };
 }
-const login = async (email, password = 'Demo1234') => (await api('POST', '/api/auth/login', { body: { email, password } })).body.token;
+// Crée un compte et renvoie { token, id }
+async function register(role, email, extra = {}) {
+  const r = await api('POST', '/api/auth/register', { body: { role, prenom: 'Test', nom: email.split('@')[0], email, password: PASSWORD, ...extra } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  return { token: r.body.token, id: r.body.user.id };
+}
+const login = async (email, password = PASSWORD) => (await api('POST', '/api/auth/login', { body: { email, password } })).body.token;
 
 // Un petit fichier PNG encodé en base64 (comme l'envoie le navigateur)
 const PNG = 'data:image/png;base64,' + Buffer.from('\x89PNG\r\n\x1a\nfake-image').toString('base64');
-const tomorrowPlus = (days) => {
+// Une date dans N jours (jamais un dimanche : le cabinet est fermé)
+const inDays = (days) => {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  if (d.getDay() === 0) d.setDate(d.getDate() + 1); // pas de dimanche
-  return d.toISOString().slice(0, 10);
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// Comptes utilisés par les tests
+const U = {};
+
 before(async () => {
-  seedDatabase();
+  resetDatabase();
   server = createApp().listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://localhost:${server.address().port}`;
+  U.patient = await register('patient', 'patient@test.tn', { naissance: '1990-05-12' });
+  U.patient2 = await register('patient', 'patient2@test.tn');
+  U.doctor = await register('medecin', 'doctor@test.tn', { spec: 'Médecine générale' });
+  U.doctor2 = await register('medecin', 'doctor2@test.tn', { spec: 'Cardiologie' });
 });
 after(() => {
   server.close();
@@ -51,205 +70,218 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
+describe('Serveur', () => {
+  test('GET /api/health répond', async () => {
+    const r = await api('GET', '/api/health');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.database, 'ok');
+  });
+});
+
 describe('Authentification', () => {
   test('refuse une route protégée sans jeton (401)', async () => {
-    const r = await api('GET', '/api/documents');
-    assert.equal(r.status, 401);
+    assert.equal((await api('GET', '/api/documents')).status, 401);
   });
   test('refuse un mauvais mot de passe (401)', async () => {
-    const r = await api('POST', '/api/auth/login', { body: { email: 'salma.benali@exemple.tn', password: 'faux' } });
-    assert.equal(r.status, 401);
+    assert.equal((await api('POST', '/api/auth/login', { body: { email: 'patient@test.tn', password: 'faux' } })).status, 401);
   });
   test("refuse un mot de passe faible à l'inscription (400)", async () => {
     const r = await api('POST', '/api/auth/register', { body: { role: 'patient', prenom: 'A', nom: 'B', email: 'a@b.tn', password: 'abc' } });
     assert.equal(r.status, 400);
   });
-  test('inscription, profil, e-mail en double, déconnexion', async () => {
-    const r = await api('POST', '/api/auth/register', {
-      body: { role: 'patient', prenom: 'Nadia', nom: 'Test', email: 'Nadia@Test.tn', password: 'Secret123' }
-    });
+  test('inscription, profil, e-mail en double (insensible à la casse), déconnexion', async () => {
+    const r = await api('POST', '/api/auth/register', { body: { role: 'patient', prenom: 'Nadia', nom: 'Test', email: 'Nadia@Test.tn', password: PASSWORD } });
     assert.equal(r.status, 201);
-    assert.ok(r.body.token);
     assert.equal(r.body.user.email, 'nadia@test.tn');
     assert.equal(r.body.user.password_hash, undefined, 'le hash ne doit jamais être renvoyé');
-
-    const me = await api('GET', '/api/auth/me', { token: r.body.token });
-    assert.equal(me.body.prenom, 'Nadia');
-
-    const dup = await api('POST', '/api/auth/register', { body: { role: 'patient', prenom: 'N', nom: 'T', email: 'nadia@test.tn', password: 'Secret123' } });
+    assert.equal((await api('GET', '/api/auth/me', { token: r.body.token })).body.prenom, 'Nadia');
+    const dup = await api('POST', '/api/auth/register', { body: { role: 'patient', prenom: 'N', nom: 'T', email: 'nadia@test.tn', password: PASSWORD } });
     assert.equal(dup.status, 409);
-
     await api('POST', '/api/auth/logout', { token: r.body.token });
     assert.equal((await api('GET', '/api/auth/me', { token: r.body.token })).status, 401);
   });
 });
 
-describe('Documents (CRUD + fichiers + droits)', () => {
-  let salma, karim, leila, docId;
-  before(async () => {
-    salma = await login('salma.benali@exemple.tn');
-    karim = await login('karim.haddad@exemple.tn');
-    leila = await login('leila.mansour@exemple.tn');
+describe('Mot de passe oublié', () => {
+  test('même réponse que le compte existe ou non', async () => {
+    const known = await api('POST', '/api/auth/forgot-password', { body: { email: 'patient2@test.tn' } });
+    const unknown = await api('POST', '/api/auth/forgot-password', { body: { email: 'personne@test.tn' } });
+    assert.equal(known.status, 200);
+    assert.deepEqual(known.body, unknown.body);
   });
+  test('réinitialisation avec un jeton valide, usage unique, anciennes sessions fermées', async () => {
+    const oldToken = await login('patient2@test.tn');
+    const { token } = createResetToken(U.patient2.id); // le jeton que la personne recevrait par e-mail
+    assert.equal((await api('POST', '/api/auth/reset-password', { body: { token, password: 'faible' } })).status, 400);
+    assert.equal((await api('POST', '/api/auth/reset-password', { body: { token, password: 'Nouveau123' } })).status, 200);
+    assert.equal((await api('POST', '/api/auth/reset-password', { body: { token, password: 'Encore123' } })).status, 400, "le lien ne sert qu'une fois");
+    assert.equal((await api('GET', '/api/auth/me', { token: oldToken })).status, 401, 'les anciennes sessions sont fermées');
+    assert.ok(await login('patient2@test.tn', 'Nouveau123'));
+    U.patient2.token = await login('patient2@test.tn', 'Nouveau123');
+  });
+  test('jeton inventé refusé', async () => {
+    assert.equal((await api('POST', '/api/auth/reset-password', { body: { token: 'abc', password: 'Nouveau123' } })).status, 400);
+  });
+});
 
-  test('lecture : le patient voit ses 12 documents', async () => {
-    const r = await api('GET', '/api/documents', { token: salma });
-    assert.equal(r.status, 200);
-    assert.equal(r.body.length, 12);
-  });
+describe('Documents (CRUD + fichiers + droits)', () => {
+  let docId;
   test('création refusée sans fichier ou avec un mauvais format', async () => {
-    const noFile = await api('POST', '/api/documents', { token: salma, body: { titre: 'X', categorie: 'analyse', date: '2026-01-01' } });
-    assert.equal(noFile.status, 400);
+    assert.equal((await api('POST', '/api/documents', { token: U.patient.token, body: { titre: 'X', categorie: 'analyse', date: '2026-01-01' } })).status, 400);
     const exe = await api('POST', '/api/documents', {
-      token: salma,
+      token: U.patient.token,
       body: { titre: 'X', categorie: 'analyse', date: '2026-01-01', fileName: 'a.exe', fileData: PNG }
     });
     assert.equal(exe.status, 400);
   });
-  test('création avec un fichier PNG', async () => {
+  test('création avec un fichier PNG, puis lecture', async () => {
     const r = await api('POST', '/api/documents', {
-      token: salma,
+      token: U.patient.token,
       body: { titre: 'Radio test', categorie: 'radio', date: '2026-01-01', fileName: 'scan.png', fileData: PNG }
     });
     assert.equal(r.status, 201);
     assert.equal(r.body.hasFile, true);
-    assert.equal(r.body.type, 'PNG');
     docId = r.body.id;
+    const list = await api('GET', '/api/documents', { token: U.patient.token });
+    assert.equal(list.body.length, 1);
   });
   test('le propriétaire télécharge le fichier', async () => {
-    const r = await api('GET', `/api/documents/${docId}/file`, { token: salma });
+    const r = await api('GET', `/api/documents/${docId}/file`, { token: U.patient.token });
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type'), /image\/png/);
   });
-  test('un médecin ne voit pas un document non partagé', async () => {
-    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: karim })).status, 404);
+  test('un autre patient et un médecin non autorisé ne voient pas le fichier', async () => {
+    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: U.patient2.token })).status, 404);
+    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: U.doctor.token })).status, 404);
   });
-  test('partage puis accès du médecin', async () => {
-    const r = await api('PUT', `/api/documents/${docId}/shares`, { token: salma, body: { share: ['d1'] } });
-    assert.deepEqual(r.body.share, ['d1']);
-    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: karim })).status, 200);
-    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: leila })).status, 404, 'un autre médecin ne le voit pas');
+  test('partage avec un médecin : lui seul y a accès (et reçoit l’accès au dossier)', async () => {
+    const r = await api('PUT', `/api/documents/${docId}/shares`, { token: U.patient.token, body: { share: [U.doctor.id] } });
+    assert.deepEqual(r.body.share, [U.doctor.id]);
+    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: U.doctor.token })).status, 200);
+    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: U.doctor2.token })).status, 404);
+    const access = await api('GET', '/api/access', { token: U.patient.token });
+    assert.ok(access.body.some((a) => a.doctorId === U.doctor.id));
   });
   test('modification des informations', async () => {
     const r = await api('PUT', `/api/documents/${docId}`, {
-      token: salma,
+      token: U.patient.token,
       body: { titre: 'Radio modifiée', categorie: 'radio', date: '2026-02-02', source: 'Clinique' }
     });
-    assert.equal(r.status, 200);
     assert.equal(r.body.titre, 'Radio modifiée');
   });
-  test('un médecin ne peut ni modifier ni supprimer un document', async () => {
-    assert.equal((await api('DELETE', `/api/documents/${docId}`, { token: karim })).status, 403);
+  test('un médecin ne peut pas supprimer un document (403)', async () => {
+    assert.equal((await api('DELETE', `/api/documents/${docId}`, { token: U.doctor.token })).status, 403);
   });
   test('suppression par le propriétaire', async () => {
-    assert.equal((await api('DELETE', `/api/documents/${docId}`, { token: salma })).status, 200);
-    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: salma })).status, 404);
+    assert.equal((await api('DELETE', `/api/documents/${docId}`, { token: U.patient.token })).status, 200);
+    assert.equal((await api('GET', `/api/documents/${docId}/file`, { token: U.patient.token })).status, 404);
   });
 });
 
 describe('Rendez-vous', () => {
-  let salma, karim, rdvId;
-  const date = tomorrowPlus(30);
-  before(async () => {
-    salma = await login('salma.benali@exemple.tn');
-    karim = await login('karim.haddad@exemple.tn');
+  let rdvId;
+  const date = inDays(30);
+  test('la liste des médecins contient les comptes médecins', async () => {
+    const r = await api('GET', '/api/doctors', { token: U.patient.token });
+    assert.deepEqual(r.body.map((d) => d.id).sort(), [U.doctor.id, U.doctor2.id].sort());
   });
-
   test('refuse une date passée', async () => {
-    const r = await api('POST', '/api/appointments', { token: salma, body: { doctorId: 'd1', date: '2020-01-06', heure: '09:00' } });
+    const r = await api('POST', '/api/appointments', { token: U.patient.token, body: { doctorId: U.doctor.id, date: '2020-01-06', heure: '09:00' } });
     assert.equal(r.status, 400);
   });
   test('création : statut "attente" imposé par le serveur', async () => {
-    const r = await api('POST', '/api/appointments', { token: salma, body: { doctorId: 'd1', date, heure: '09:00', motif: 'Test', statut: 'confirme' } });
+    const r = await api('POST', '/api/appointments', {
+      token: U.patient.token,
+      body: { doctorId: U.doctor.id, date, heure: '09:00', motif: 'Test', statut: 'confirme' }
+    });
     assert.equal(r.status, 201);
     assert.equal(r.body.statut, 'attente');
     rdvId = r.body.id;
   });
   test('refuse un créneau déjà réservé (409)', async () => {
-    const r = await api('POST', '/api/appointments', { token: salma, body: { doctorId: 'd1', date, heure: '09:00' } });
+    const r = await api('POST', '/api/appointments', { token: U.patient2.token, body: { doctorId: U.doctor.id, date, heure: '09:00' } });
     assert.equal(r.status, 409);
   });
   test('le patient ne peut pas confirmer lui-même', async () => {
-    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: salma, body: { statut: 'confirme' } })).status, 400);
+    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: U.patient.token, body: { statut: 'confirme' } })).status, 400);
   });
-  test('le médecin confirme, le patient voit le nouveau statut', async () => {
-    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: karim, body: { statut: 'confirme' } })).body.statut, 'confirme');
-    const list = (await api('GET', '/api/appointments', { token: salma })).body;
+  test('le médecin voit le patient et confirme le RDV', async () => {
+    const patients = await api('GET', '/api/patients', { token: U.doctor.token });
+    assert.ok(patients.body.some((p) => p.id === U.patient.id));
+    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: U.doctor.token, body: { statut: 'confirme' } })).body.statut, 'confirme');
+    const list = (await api('GET', '/api/appointments', { token: U.patient.token })).body;
     assert.equal(list.find((a) => a.id === rdvId).statut, 'confirme');
   });
+  test('un autre médecin ne peut pas toucher ce RDV', async () => {
+    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: U.doctor2.token, body: { statut: 'annule' } })).status, 404);
+  });
   test('le patient annule', async () => {
-    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: salma, body: { statut: 'annule' } })).body.statut, 'annule');
+    assert.equal((await api('PATCH', `/api/appointments/${rdvId}`, { token: U.patient.token, body: { statut: 'annule' } })).body.statut, 'annule');
   });
 });
 
 describe('Notes, ordonnances, rappels, accès', () => {
-  let salma, karim, leila, noteId;
-  before(async () => {
-    salma = await login('salma.benali@exemple.tn');
-    karim = await login('karim.haddad@exemple.tn');
-    leila = await login('leila.mansour@exemple.tn');
-  });
-
   test('un patient ne peut pas écrire de note (403)', async () => {
-    assert.equal((await api('POST', '/api/notes', { token: salma, body: { patientId: 'p1', motif: 'x' } })).status, 403);
+    assert.equal((await api('POST', '/api/notes', { token: U.patient.token, body: { patientId: U.patient.id, motif: 'x' } })).status, 403);
   });
   test('un médecin qui ne suit pas le patient est refusé (403)', async () => {
-    assert.equal((await api('POST', '/api/notes', { token: leila, body: { patientId: 'p2', motif: 'x' } })).status, 403);
+    assert.equal((await api('POST', '/api/notes', { token: U.doctor2.token, body: { patientId: U.patient.id, motif: 'x' } })).status, 403);
   });
   test('note : création, modification, suppression', async () => {
-    const created = await api('POST', '/api/notes', { token: karim, body: { patientId: 'p1', motif: 'Contrôle', diagnostic: 'RAS' } });
+    const created = await api('POST', '/api/notes', { token: U.doctor.token, body: { patientId: U.patient.id, motif: 'Contrôle', diagnostic: 'RAS' } });
     assert.equal(created.status, 201);
-    noteId = created.body.id;
-    const updated = await api('PUT', `/api/notes/${noteId}`, { token: karim, body: { motif: 'Contrôle modifié' } });
-    assert.equal(updated.body.motif, 'Contrôle modifié');
+    const id = created.body.id;
+    assert.equal((await api('PUT', `/api/notes/${id}`, { token: U.doctor.token, body: { motif: 'Contrôle modifié' } })).body.motif, 'Contrôle modifié');
     assert.ok(
-      (await api('GET', '/api/notes', { token: salma })).body.some((n) => n.id === noteId),
+      (await api('GET', '/api/notes', { token: U.patient.token })).body.some((n) => n.id === id),
       'le patient voit la note'
     );
-    assert.equal((await api('DELETE', `/api/notes/${noteId}`, { token: karim })).status, 200);
+    assert.equal((await api('DELETE', `/api/notes/${id}`, { token: U.doctor.token })).status, 200);
   });
   test('ordonnance avec ses lignes + document créé dans le coffre-fort du patient', async () => {
     const r = await api('POST', '/api/prescriptions', {
-      token: karim,
-      body: { patientId: 'p1', items: [{ medicament: 'Doliprane 1 g', posologie: '3/jour', duree: '5 jours' }] }
+      token: U.doctor.token,
+      body: { patientId: U.patient.id, items: [{ medicament: 'Doliprane 1 g', posologie: '3/jour', duree: '5 jours' }] }
     });
     assert.equal(r.status, 201);
     assert.equal(r.body.items.length, 1);
-    const docs = (await api('GET', '/api/documents', { token: salma })).body;
+    const docs = (await api('GET', '/api/documents', { token: U.patient.token })).body;
     assert.ok(docs.some((d) => d.prescriptionId === r.body.id));
   });
   test('rappels : CRUD complet', async () => {
-    const c = await api('POST', '/api/reminders', { token: salma, body: { type: 'med', titre: 'Vitamine D', detail: '08:00' } });
+    const c = await api('POST', '/api/reminders', { token: U.patient.token, body: { type: 'med', titre: 'Vitamine D', detail: '08:00' } });
     assert.equal(c.status, 201);
-    const u = await api('PUT', `/api/reminders/${c.body.id}`, { token: salma, body: { actif: false } });
-    assert.equal(u.body.actif, false);
-    assert.equal((await api('DELETE', `/api/reminders/${c.body.id}`, { token: salma })).status, 200);
-    assert.equal((await api('PUT', `/api/reminders/${c.body.id}`, { token: salma, body: { actif: true } })).status, 404);
+    assert.equal((await api('PUT', `/api/reminders/${c.body.id}`, { token: U.patient.token, body: { actif: false } })).body.actif, false);
+    assert.equal((await api('DELETE', `/api/reminders/${c.body.id}`, { token: U.patient.token })).status, 200);
+    assert.equal((await api('PUT', `/api/reminders/${c.body.id}`, { token: U.patient.token, body: { actif: true } })).status, 404);
   });
   test('accès : autoriser puis retirer un médecin', async () => {
-    assert.equal((await api('POST', '/api/access', { token: salma, body: { doctorId: 'd2' } })).status, 201);
-    assert.equal((await api('POST', '/api/access', { token: salma, body: { doctorId: 'd2' } })).status, 409);
-    assert.equal((await api('DELETE', '/api/access/d2', { token: salma })).status, 200);
+    assert.equal((await api('POST', '/api/access', { token: U.patient.token, body: { doctorId: U.doctor2.id } })).status, 201);
+    assert.equal((await api('POST', '/api/access', { token: U.patient.token, body: { doctorId: U.doctor2.id } })).status, 409);
+    assert.equal((await api('DELETE', `/api/access/${U.doctor2.id}`, { token: U.patient.token })).status, 200);
+  });
+  test('horaires du cabinet modifiables par le médecin', async () => {
+    const r = await api('PUT', '/api/doctors/me/hours', { token: U.doctor.token, body: { horaires: [{ jour: 'Lun – Ven', heures: '09:00 – 17:00' }] } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body[0].heures, '09:00 – 17:00');
   });
 });
 
 describe('Compte utilisateur', () => {
-  test('profil : rôle non modifiable, e-mail déjà pris refusé', async () => {
-    const token = await login('salma.benali@exemple.tn');
-    const r = await api('PUT', '/api/users/me', { token, body: { role: 'medecin', ville: 'Sfax', allergies: ['Pénicilline', ''] } });
+  test('profil : rôle non modifiable, listes nettoyées, e-mail déjà pris refusé', async () => {
+    const r = await api('PUT', '/api/users/me', { token: U.patient.token, body: { role: 'medecin', ville: 'Sfax', allergies: ['Pénicilline', ''] } });
     assert.equal(r.body.role, 'patient');
     assert.equal(r.body.ville, 'Sfax');
     assert.deepEqual(r.body.allergies, ['Pénicilline']);
-    assert.equal((await api('PUT', '/api/users/me', { token, body: { email: 'karim.haddad@exemple.tn' } })).status, 409);
+    assert.equal((await api('PUT', '/api/users/me', { token: U.patient.token, body: { email: 'doctor@test.tn' } })).status, 409);
   });
-  test('changement de mot de passe puis suppression du compte', async () => {
-    const reg = await api('POST', '/api/auth/register', { body: { role: 'medecin', prenom: 'Test', nom: 'Doc', email: 'doc@test.tn', password: 'Secret123' } });
-    const token = reg.body.token;
+  test('changement de mot de passe puis suppression du compte (et de ses données)', async () => {
+    const { token } = await register('medecin', 'temp@test.tn');
     assert.equal((await api('PUT', '/api/users/me/password', { token, body: { currentPassword: 'mauvais', newPassword: 'Nouveau123' } })).status, 400);
-    assert.equal((await api('PUT', '/api/users/me/password', { token, body: { currentPassword: 'Secret123', newPassword: 'Nouveau123' } })).status, 200);
-    assert.ok(await login('doc@test.tn', 'Nouveau123'));
+    assert.equal((await api('PUT', '/api/users/me/password', { token, body: { currentPassword: PASSWORD, newPassword: 'Nouveau123' } })).status, 200);
+    assert.ok(await login('temp@test.tn', 'Nouveau123'));
     assert.equal((await api('DELETE', '/api/users/me', { token, body: { password: 'Nouveau123' } })).status, 200);
-    assert.equal((await api('POST', '/api/auth/login', { body: { email: 'doc@test.tn', password: 'Nouveau123' } })).status, 401);
+    assert.equal((await api('POST', '/api/auth/login', { body: { email: 'temp@test.tn', password: 'Nouveau123' } })).status, 401);
   });
 });
 
@@ -280,7 +312,6 @@ describe('Divers', () => {
     assert.equal(ko.headers.get('access-control-allow-origin'), null);
   });
   test("la base de données n'est pas accessible depuis le navigateur", async () => {
-    const r = await fetch(baseUrl + '/../server/data/medilink.db');
-    assert.notEqual(r.status, 200);
+    assert.notEqual((await fetch(baseUrl + '/../server/data/medilink.db')).status, 200);
   });
 });

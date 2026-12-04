@@ -1,14 +1,13 @@
 {
   "name": "medilink-tunisie",
   "version": "2.0.0",
-  "description": "MediLink Tunisie — plateforme de suivi médical partagé (Projet Web, Objectif 4, Groupe 9)",
+  "description": "MediLink Tunisie — plateforme de suivi médical partagé (Projet Web, Groupe 9)",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "seed": "node server/db/seed.js",
-    "reset": "node server/db/seed.js",
+    "reset": "node server/db/reset.js",
     "test": "node --test \"tests/**/*.test.js\"",
     "lint": "eslint .",
     "format": "prettier --write \"public/**/*.{js,css,html}\" \"server/**/*.js\" \"tests/**/*.js\"",
@@ -24,6 +23,7 @@
     "express": "^5.3.0",
     "lucide": "^1.74.0",
     "motion": "^14.14.0",
+    "nodemailer": "^10.6.3",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {

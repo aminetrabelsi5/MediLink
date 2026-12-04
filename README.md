@@ -23,30 +23,20 @@ données à installer : SQLite est intégré à Node.js.
 cd MediLink
 npm install             # installe les dépendances (Express, CORS, compression + outils de développement)
 cp .env.example .env    # crée la configuration (sous Windows : copy .env.example .env)
-npm run seed            # crée la base de données avec les comptes de démonstration
-npm start               # lance le site : http://localhost:3000
+npm start               # crée la base (si besoin) et lance le site : http://localhost:3000
 ```
+
+**Premier lancement :** la base de données est **vide** (aucun compte de test). Ouvrez le site,
+cliquez sur « Créer un compte » et créez au moins un compte **médecin** puis un compte **patient**.
 
 | Commande | Rôle |
 |---|---|
 | `npm start` | lance le serveur (API + site) |
 | `npm run dev` | lance le serveur et le redémarre à chaque modification du code |
-| `npm run seed` / `npm run reset` | (ré)initialise la base avec les données de démonstration (**efface** les comptes créés) |
-| `npm test` | lance les 32 tests automatiques de l'API (sur une base temporaire) |
+| `npm run reset` | **vide** toute la base (comptes, documents, RDV, messages) et les fichiers importés — demande de taper `OUI` (ou `npm run reset -- --yes`) |
+| `npm test` | lance les 39 tests automatiques de l'API (sur une base temporaire, la vraie base n'est pas touchée) |
 | `npm run lint` | vérifie le code avec ESLint |
 | `npm run format` | met en forme le code avec Prettier |
-
-### Comptes de démonstration — mot de passe : `Demo1234`
-
-| Rôle | E-mail |
-|---|---|
-| Patiente (dossier complet) | `salma.benali@exemple.tn` |
-| Médecin généraliste (agenda rempli) | `karim.haddad@exemple.tn` |
-| Autres médecins | `leila.mansour@`, `sami.bouzid@`, `nour.ayari@`, `hela.gharbi@`, `mehdi.karray@` + `exemple.tn` |
-| Autres patients | `hedi.chaabane@`, `ines.jaziri@`, `amira.sassi@`… + `exemple.tn` |
-
-Les dates de démonstration sont décalées automatiquement (par semaines entières) à chaque `npm run seed`
-pour que l'agenda reste à jour.
 
 ### Variables d'environnement (`.env`)
 
@@ -59,12 +49,21 @@ pour que l'agenda reste à jour.
 | `CORS_ORIGINS` | `http://localhost:3000` | sites autorisés à appeler l'API (séparés par des virgules) |
 | `SESSION_DAYS` | `7` | durée de validité d'une connexion |
 | `MAX_UPLOAD_MB` | `10` | taille maximale d'un fichier importé |
+| `APP_URL` | `http://localhost:3000` | adresse publique du site (utilisée dans le lien de réinitialisation envoyé par e-mail) |
+| `AUTH_RATE_LIMIT` | `10` | tentatives autorisées par 15 min et par adresse IP (connexion, inscription, mot de passe oublié, contact) |
+| `TRUST_PROXY` | `0` | `1` si le site est derrière un proxy (hébergeur) pour lire la vraie adresse IP |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | vide | serveur d'envoi d'e-mails. **Vide = les e-mails sont affichés dans la console du serveur** (pratique en local) |
+| `MAIL_FROM` | `MediLink <no-reply@medilink.tn>` | expéditeur des e-mails |
+| `CONTACT_EMAIL` | vide | si rempli, chaque message du formulaire de contact est aussi envoyé à cette adresse |
 
 ### Scénario de démonstration conseillé
 
-1. Créer un compte **patient** → importer une image ou un PDF → l'aperçu s'affiche → le partager avec le Dr. Haddad → prendre un rendez-vous.
-2. Se déconnecter, se connecter en **Dr. Haddad** → le nouveau patient apparaît → confirmer le RDV → ouvrir le document → écrire une note et une ordonnance.
-3. Revenir sur le compte patient → RDV « Confirmé », note et ordonnance dans l'historique et le coffre-fort.
+1. Créer un compte **médecin** (spécialité, n° d'ordre, adresse du cabinet), puis se déconnecter.
+2. Créer un compte **patient** → importer une image ou un PDF → l'aperçu s'affiche → le partager avec le médecin → prendre un rendez-vous.
+3. Se connecter en **médecin** → le patient apparaît → confirmer le RDV → ouvrir le document → écrire une note et une ordonnance.
+4. Revenir sur le compte patient → RDV « Confirmé », note et ordonnance dans l'historique et le coffre-fort.
+5. **Mot de passe oublié** : se déconnecter → « Mot de passe oublié ? » → saisir l'e-mail → le lien apparaît dans la
+   console du serveur (ou arrive par e-mail si SMTP est configuré) → l'ouvrir → choisir un nouveau mot de passe.
 
 ---
 
@@ -76,10 +75,10 @@ pour que l'agenda reste à jour.
 | Navigation | Routeur maison basé sur le `#` de l'adresse | Application « une seule page », pas de rechargement entre les pages. |
 | Backend | **Node.js + Express 5** | Le framework web le plus utilisé avec Node : routes claires, middlewares. |
 | Base de données | **SQLite** (module `node:sqlite` intégré à Node.js) | Vraie base relationnelle (tables, clés étrangères, transactions) dans un simple fichier : rien à installer. |
-| Sécurité | mots de passe hachés (scrypt + sel), jetons de session qui expirent, contrôle des droits côté serveur, CORS, en-têtes de sécurité (CSP…) | Chaque utilisateur ne voit que ses données. |
+| Sécurité | mots de passe hachés (scrypt + sel), jetons de session qui expirent, contrôle des droits côté serveur, limitation des tentatives (anti force brute), CORS, en-têtes de sécurité (CSP…) | Chaque utilisateur ne voit que ses données. |
 | Qualité | ESLint, Prettier, tests automatiques avec `node:test` | Code homogène et vérifié. |
 
-Dépendances : `express`, `cors`, `compression`, `motion` (animations) — et en développement : `eslint`, `prettier`.
+Dépendances : `express`, `cors`, `compression`, `nodemailer` (e-mails), `motion` (animations) — et en développement : `eslint`, `prettier`.
 
 ---
 
@@ -112,15 +111,14 @@ server/
 ├── db/
 │   ├── schema.sql      # création des tables
 │   ├── database.js     # connexion SQLite + transactions
-│   ├── seed.js         # données de démonstration (npm run seed)
-│   └── seed-data.json
+│   └── reset.js        # vider la base (npm run reset)
 ├── models/             # une "table" = un modèle : toutes les requêtes SQL sont ici
 ├── routes/             # les URL de l'API, la validation et les règles d'accès
-├── middleware/         # auth.js (connexion / rôle), errors.js (erreurs)
-└── utils/              # mots de passe, fichiers, validation, erreurs HTTP
+├── middleware/         # auth.js (connexion / rôle), errors.js (erreurs), rateLimit.js (anti force brute)
+└── utils/              # mots de passe, fichiers, validation, erreurs HTTP, mailer.js (e-mails)
 ```
 
-### Base de données (11 tables)
+### Base de données (12 tables)
 
 | Table | Contenu | Relations |
 |---|---|---|
@@ -135,6 +133,7 @@ server/
 | `notes` | notes de consultation | → patient, → médecin |
 | `prescriptions` / `prescription_items` | ordonnance et ses médicaments | **un à plusieurs** |
 | `messages` | formulaire de contact | — |
+| `password_resets` | liens de réinitialisation (seule l'empreinte SHA-256 du jeton est stockée, valable 30 min, usage unique) | → `users` |
 
 Toutes les clés étrangères utilisent `ON DELETE CASCADE` : supprimer un compte supprime automatiquement
 toutes ses données.
@@ -150,6 +149,8 @@ toutes ses données.
 | POST | `/api/auth/register` | créer un compte | 🔓 |
 | POST | `/api/auth/login` | se connecter (renvoie un jeton) | 🔓 |
 | POST | `/api/auth/logout` | se déconnecter | 👤 |
+| POST | `/api/auth/forgot-password` | demander un lien de réinitialisation (même réponse que l'e-mail existe ou non) | 🔓 |
+| POST | `/api/auth/reset-password` | choisir un nouveau mot de passe avec le lien (ferme toutes les sessions ouvertes) | 🔓 |
 | GET | `/api/auth/me` | son profil | 👤 |
 | PUT | `/api/users/me` | modifier son profil | 👤 |
 | PUT | `/api/users/me/password` | changer de mot de passe | 👤 |
@@ -176,6 +177,10 @@ toutes ses données.
 | GET | `/api/prescriptions` | ordonnances | 👤 |
 | POST | `/api/prescriptions` | rédiger une ordonnance (ajoutée au coffre-fort du patient) | 🩺 qui suit le patient |
 | POST | `/api/messages` | formulaire de contact | 🔓 |
+| GET | `/api/health` | état du serveur et de la base (surveillance) | 🔓 |
+
+Les routes de connexion, inscription, mot de passe oublié et contact sont **limitées** (`AUTH_RATE_LIMIT` essais / 15 min / IP) :
+au-delà, réponse `429` avec l'en-tête `Retry-After`.
 
 ---
 
@@ -216,7 +221,7 @@ avec `import()` dynamique (`router.js`). La page « Charte graphique » est auss
 ## 6. Fonctionnalités
 
 **Pages publiques** : accueil, à propos, contact (enregistré en base), mentions légales, charte graphique, 404,
-inscription patient/médecin (indicateur de force du mot de passe), connexion, mot de passe oublié, menu mobile, FR / العربية.
+inscription patient/médecin (indicateur de force du mot de passe), connexion, mot de passe oublié avec **lien de réinitialisation par e-mail**, menu mobile, FR / العربية.
 
 **Espace patient** : tableau de bord ; coffre-fort avec **CRUD complet** des documents (import de vrais fichiers
 PDF/JPG/PNG par clic ou glisser-déposer, aperçu, téléchargement, modification, suppression, recherche, filtres) ;
@@ -293,8 +298,9 @@ aucun contenu réel ne justifie un carrousel.
 
 | Test | Résultat |
 |---|---|
-| `npm test` — **32 tests automatiques de l'API** (inscription, connexion, sessions, CRUD documents avec fichiers, droits d'accès entre patients et médecins, créneaux déjà pris, transitions de statut, notes, ordonnances, rappels, accès, profil, mot de passe, suppression de compte, CORS, JSON invalide, routes inconnues) | ✅ 32 / 32 |
+| `npm test` — **39 tests automatiques** dans 2 fichiers (inscription, connexion, sessions, mot de passe oublié et réinitialisation (lien à usage unique), limitation des tentatives (429), CRUD documents avec fichiers, droits d'accès entre patients et médecins, créneaux déjà pris, transitions de statut, notes, ordonnances, rappels, accès, profil, mot de passe, suppression de compte, CORS, JSON invalide, routes inconnues) | ✅ 39 / 39 |
 | Scénario complet dans Chrome (**62 vérifications**) : toutes les pages, formulaires (vides puis remplis), import d'une vraie image, aperçu, modification, partage, prise de RDV, rappels, puis côté médecin confirmation, notes (créer/modifier/supprimer), ordonnance, horaires, agenda ; retour patient ; retrait d'accès ; suppression de document et de compte ; clavier (Échap, Tab) ; chargement à la demande | ✅ 62 / 62, aucune erreur JavaScript |
+| Scénario final dans Chrome **depuis une base vide** (17 vérifications) : aucun compte de démonstration sur la page de connexion, inscription d'un médecin et d'une patiente, import et partage, RDV, mot de passe oublié → lien reçu → nouveau mot de passe → lien réutilisé refusé → connexion, confirmation du RDV, note, ordonnance, contact, suppression des comptes | ✅ 17 / 17 |
 | Aperçu d'un PDF (avec la politique de sécurité CSP active) | ✅ |
 | Affichage sans défilement horizontal en 375 px (mobile) et 820 px (tablette) sur 5 pages, et en 1366 px | ✅ |
 | Audit d'accessibilité automatique (noms des boutons, labels, alt, ids, ordre des titres, contrastes y compris sur les dégradés) sur 20 pages | ✅ |
@@ -309,7 +315,8 @@ aucun contenu réel ne justifie un carrousel.
 
 ## 9. Limites (choix assumés pour un projet universitaire)
 
-- Pas d'envoi d'e-mails : « Mot de passe oublié » transmet une demande à l'équipe au lieu d'envoyer un lien.
+- Sans serveur SMTP configuré dans `.env`, les e-mails (lien de réinitialisation, copie des messages de contact) sont affichés dans la console du serveur au lieu d'être envoyés.
+- La limitation des tentatives est gardée en mémoire : elle repart de zéro au redémarrage du serveur.
 - Le site fonctionne en HTTP sur `localhost` ; en ligne, il faudrait l'héberger en HTTPS.
 - SQLite convient très bien à ce projet ; pour beaucoup d'utilisateurs simultanés, on passerait à PostgreSQL (le code SQL des modèles changerait peu).
 - La traduction arabe couvre surtout l'accueil et la navigation.

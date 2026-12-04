@@ -8,7 +8,9 @@ import cors from 'cors';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
+import { db } from './db/database.js';
 import { apiNotFound, errorHandler } from './middleware/errors.js';
+import { authRateLimit } from './middleware/rateLimit.js';
 import appointmentRoutes from './routes/appointmentRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import { doctorRouter, patientRouter } from './routes/doctorRoutes.js';
@@ -35,6 +37,8 @@ function securityHeaders(req, res, next) {
 export function createApp() {
   const app = express();
   app.disable('x-powered-by'); // ne pas annoncer qu'on utilise Express
+  // Derrière un hébergeur / proxy : lire la vraie adresse IP du visiteur (utile pour la limite d'essais)
+  if (config.trustProxy) app.set('trust proxy', 1);
 
   app.use(compression()); // compresse les réponses (gzip) : pages plus rapides à charger
   app.use(securityHeaders);
@@ -44,6 +48,12 @@ export function createApp() {
   app.use('/api', cors({ origin: config.corsOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization'] }));
   // Lit le corps JSON des requêtes (taille max. adaptée aux fichiers encodés en base64)
   app.use('/api', express.json({ limit: Math.ceil(config.maxUploadMb * 1.4) + 1 + 'mb' }));
+
+  // GET /api/health — vérifie que le serveur et la base de données répondent (utile pour un hébergeur)
+  app.get('/api/health', (_req, res) => {
+    db.prepare('SELECT 1').get();
+    res.json({ status: 'ok', database: 'ok', time: new Date().toISOString() });
+  });
 
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
@@ -55,7 +65,7 @@ export function createApp() {
   app.use('/api/access', accessRouter);
   app.use('/api/notes', noteRouter);
   app.use('/api/prescriptions', prescriptionRouter);
-  app.use('/api/messages', messageRoutes);
+  app.use('/api/messages', authRateLimit, messageRoutes); // formulaire public : limité contre le spam
   app.use('/api', apiNotFound); // toute autre URL commençant par /api
 
   /* ---------- Fichiers du site (HTML, CSS, JS) ---------- */
