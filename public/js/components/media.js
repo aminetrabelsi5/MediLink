@@ -6,7 +6,6 @@
 
 // Chaque photo : fichier, les 2 largeurs disponibles, dimensions (pour éviter les sauts de mise en page), description
 const PHOTOS = {
-  hero: { file: 'hero-doctors-records', widths: [720, 1280], w: 720, h: 600, alt: 'Deux médecins examinent des images médicales sur un écran et une tablette' },
   patient: { file: 'patient-consultation', widths: [640, 1100], w: 640, h: 480, alt: "Un médecin consulte le dossier d'une patiente sur une tablette" },
   doctor: { file: 'doctor-workspace', widths: [640, 1100], w: 640, h: 480, alt: "Ordinateur portable et stéthoscope sur le bureau d'un médecin" },
   trust: { file: 'care-trust', widths: [640, 1100], w: 640, h: 480, alt: 'Deux mains qui se tiennent, symbole de confiance et de soin' },

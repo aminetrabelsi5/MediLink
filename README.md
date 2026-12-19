@@ -1,6 +1,6 @@
 # MediLink Tunisie — Projet Web, Objectif 4
 
-**Groupe 9** — Amine Trabelsi · Fedi Jlassi — SUP'COM, Projet Web 2025/2026
+
 
 MediLink est une plateforme de **suivi médical partagé** entre patients et médecins.
 Chacun crée son compte. Le patient importe ses documents médicaux (analyses, radios, ordonnances,
@@ -257,9 +257,12 @@ Les couleurs des graphiques ont été validées (contraste, lisibilité pour les
 
 **Décors liés au thème** (aucun décor « gratuit ») : croix médicales en filigrane, tracé d'**électrocardiogramme**
 avec une impulsion qui le parcourt (accueil, bandeaux, connexion), halos bleu/turquoise qui dérivent lentement,
-grille de points et halo sur la section sécurité, anneau dégradé autour de la photo d'accueil.
+grille de points et halo sur la section sécurité, anneau dégradé autour de l'illustration d'accueil.
 
-**Photos** : 7 photos médicales réelles (médecins examinant un dossier numérique, consultation, poste de travail du médecin,
+**Illustration de l'accueil** : dessin SVG plat, sans personne (`public/images/hero-illustration.svg` : dossier médical,
+document, croix médicale, calendrier), aux couleurs `#0F6E77`, `#E7F2F3`, `#D6ECEE` et blanc.
+
+**Photos** : 6 photos médicales réelles (consultation, poste de travail du médecin,
 confiance/soin), choisies pour illustrer les vraies fonctions de MediLink. Optimisées en **WebP**, chacune en 2 tailles
 (`srcset` : un téléphone télécharge la petite), avec largeur/hauteur fixées (aucun saut de mise en page) et chargement
 différé sous la ligne de flottaison. Photos : [Unsplash](https://unsplash.com) (licence Unsplash, usage libre).

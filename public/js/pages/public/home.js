@@ -9,7 +9,7 @@ import { S } from '../../state.js';
 import { CATS } from '../../utils/constants.js';
 import { t } from '../../utils/i18n.js';
 
-// Cartes "aperçu de l'application" qui flottent autour de la photo (décor, ignorées par les lecteurs d'écran).
+// Cartes "aperçu de l'application" qui flottent autour de l'illustration (décor, ignorées par les lecteurs d'écran).
 // Elles montrent les vraies fonctions de MediLink : coffre-fort, rendez-vous, partage avec accord.
 function heroVisual() {
   const docs = [
@@ -17,7 +17,7 @@ function heroVisual() {
     ['radio', 'Radiographie thoracique', '14 sept.']
   ];
   return `<div class="hero-visual">
-    <div class="hero-photo">${photo('hero', { eager: true, sizes: '(max-width: 900px) 92vw, 520px' })}</div>
+    <div class="hero-photo is-illustration"><img class="photo" src="images/hero-illustration.svg" width="720" height="600" alt="Illustration : dossier médical et rendez-vous" fetchpriority="high" decoding="async"></div>
     <div class="float-card fc-docs" aria-hidden="true">
       <div class="row gap-8"><span class="ic-box t-brand">${ic('folder')}</span><div><b>Mes documents</b><div class="xs muted">Privés par défaut</div></div></div>
       <div class="stack gap-8 mt-12">

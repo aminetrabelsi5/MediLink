@@ -3347,6 +3347,10 @@ h3,
   inset: 0;
   background: linear-gradient(180deg, transparent 55%, rgba(10, 37, 64, 0.3));
 }
+/* Illustration (dessin plat) : pas de voile sombre, réservé aux photos */
+.hero-photo.is-illustration::after {
+  display: none;
+}
 @keyframes photoIn {
   from {
     opacity: 0;
